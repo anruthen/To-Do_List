@@ -7,4 +7,6 @@ __pycache__/
 db.sqlite3
 
 # VS Code
-.vscode/
+.vscode/.venv/
+__pycache__/
+*.pyc
