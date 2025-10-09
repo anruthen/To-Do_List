@@ -1,0 +1,26 @@
+/* Aus dem ursprünglichen <style>-Block übernommen (unverändert) */
+input[type="text"] { flex: 1; padding: .5rem .6rem; }
+button { padding: .4rem .6rem; cursor: pointer; }
+li { display: flex; align-items: center; gap: .5rem; margin: .35rem 0; }
+li .text { flex: 0.2; }
+li.done .text { text-decoration: line-through; opacity: .7; }
+.muted { color: #666; font-size: .95rem; }
+
+summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "▶";
+  display: inline-block;
+  margin-right: .4rem;
+  transition: transform .2s;
+}
+details[open] summary::before {
+  transform: rotate(90deg);
+}
