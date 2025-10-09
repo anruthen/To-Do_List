@@ -1,5 +1,4 @@
-// Aus dem ursprünglichen <script>-Block übernommen – mit ALLEN Kommentaren
-
+// weiter wie bisher: elemente referenzieren usw.
 const inputFeld   = document.getElementById("todoInput");
 const addButton   = document.getElementById("addButton");
 const todoList    = document.getElementById("todoList");
@@ -8,11 +7,13 @@ const archiveList = document.getElementById("archiveList");
 const countActive  = document.getElementById("countActive");
 const countArchive = document.getElementById("countArchive");
 
-// NEU (Speicherung): Keys für localStorage
-const STORAGE_KEY = "todos_v1";                             // Versionieren hilft bei späteren Änderungen
-const STORAGE_ARCHIVE_OPEN_KEY = "archive_open_v1";         // Zustand des <details> merken
-const archiveDetails = document.querySelector("section.stack details"); // referenziert das <details> vom Archiv
+// jetzt zwei keys für getrennte speicherung
+const STORAGE_ACTIVE_KEY = "todos_active_v1";
+const STORAGE_ARCHIVE_KEY = "todos_archive_v1";
+const STORAGE_ARCHIVE_OPEN_KEY = "archive_open_v1"; // bleibt gleich (zustand des details-tags)
+const archiveDetails = document.querySelector("section.stack details");
 
+// neue aufgabe hinzufügen
 function addTodo() {
   const text = inputFeld.value.trim();
   if (!text) return;
@@ -23,7 +24,7 @@ function addTodo() {
   inputFeld.value = "";
   inputFeld.focus();
   updateCounts();
-  save();                                                   // NEU: nach Änderungen speichern
+  save(); // alles sichern (speichert jetzt getrennt)
 }
 
 addButton.addEventListener("click", addTodo);
@@ -31,8 +32,9 @@ inputFeld.addEventListener("keydown", (e) => {
   if (e.key === "Enter") addTodo();
 });
 
+// erzeugt ein neues li-element für eine aufgabe
 function createTodoItem(text) {
-  const li   = document.createElement("li");
+  const li = document.createElement("li");
 
   const chk  = document.createElement("input");
   chk.type = "checkbox";
@@ -56,23 +58,20 @@ function createTodoItem(text) {
   return li;
 }
 
+// zählt die elemente in beiden listen
 function updateCounts() {
   countActive.textContent  = todoList.children.length;
   countArchive.textContent = archiveList.children.length;
 }
 
+// klick-ereignisse innerhalb der listen
 function onListClick(e, list) {
   if (e.target.matches('input[type="checkbox"]')) {
     const li = e.target.closest("li");
     if (!li || !list.contains(li)) return;
-    // Checkbox soll nur im aktiven Bereich funktionieren
-    if (list === todoList) {
-      li.classList.toggle("done", e.target.checked);
-      save();                                             // NEU: Statuswechsel speichern
-    } else {
-      // Falls im Archiv angeklickt → Checkbox wieder zurücksetzen auf ursprünglichen Zustand
-      e.target.checked = li.classList.contains("done");
-    }
+    // checkbox ändert optisch den status, hat aber keine auswirkung auf speicherung außer "done"
+    li.classList.toggle("done", e.target.checked);
+    save();
     return;
   }
 
@@ -82,10 +81,12 @@ function onListClick(e, list) {
   if (!li || !list.contains(li)) return;
 
   if (btn.classList.contains("btn-archive")) {
+    // wenn im aktiven bereich → ins archiv verschieben
     if (list === todoList) {
       archiveList.appendChild(li);
       btn.textContent = "Aktivieren";
     } else {
+      // wenn im archiv → wieder aktiv machen
       todoList.appendChild(li);
       btn.textContent = "Archiv";
     }
@@ -94,103 +95,98 @@ function onListClick(e, list) {
   }
 
   updateCounts();
-  save();                                                   // NEU: Verschieben/Löschen speichern
+  save(); // nach jeder änderung speichern
 }
 
 todoList.addEventListener("click", (e) => onListClick(e, todoList));
 archiveList.addEventListener("click", (e) => onListClick(e, archiveList));
 
-// NEU (Speicherung): Archiv auf/zu speichern, wenn Nutzer toggelt
+// speichert, ob das archiv aufgeklappt ist
 if (archiveDetails) {
   archiveDetails.addEventListener("toggle", () => {
-    try { localStorage.setItem(STORAGE_ARCHIVE_OPEN_KEY, archiveDetails.open ? "1" : "0"); } catch (_) {}
+    try {
+      localStorage.setItem(STORAGE_ARCHIVE_OPEN_KEY, archiveDetails.open ? "1" : "0");
+    } catch (_) {}
   });
 }
 
-// --- localStorage Helfer ---
+// hier beginne ich jetzt mit der neuen logik für getrennte speicherung
 
-// NEU: aktuelles DOM → JS-Array serialisieren
-function serialize() {
+// die daten aus einer liste (DOM) in ein array umwandeln
+function serializeList(listEl) {
   const items = [];
-  // Hilfsfunktion: alle <li> einer Liste durchgehen
-  function pushFromList(listEl, listName) {
-    Array.from(listEl.children).forEach(li => {
-      const textEl = li.querySelector('.text');
-      const chkEl  = li.querySelector('input[type="checkbox"]');
-      items.push({
-        text: textEl ? textEl.textContent : "",
-        done: li.classList.contains("done"),                    // Quelle der Wahrheit: Klasse
-        checked: chkEl ? chkEl.checked : false,                 // redundant, aber praktisch beim Wiederaufbau
-        list: listName                                          // "active" oder "archive"
-      });
+  Array.from(listEl.children).forEach(li => {
+    const textEl = li.querySelector('.text');
+    const chkEl  = li.querySelector('input[type="checkbox"]');
+    items.push({
+      text: textEl ? textEl.textContent : "",
+      done: li.classList.contains("done"),
+      checked: chkEl ? chkEl.checked : false
     });
-  }
-  pushFromList(todoList, "active");
-  pushFromList(archiveList, "archive");
+  });
   return items;
 }
 
-// NEU: speichern
+// speichert beide listen separat
 function save() {
   try {
-    const data = { version: 1, items: serialize() };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const activeItems = serializeList(todoList);
+    const archiveItems = serializeList(archiveList);
+    localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(activeItems));
+    localStorage.setItem(STORAGE_ARCHIVE_KEY, JSON.stringify(archiveItems));
+
     if (archiveDetails) {
       localStorage.setItem(STORAGE_ARCHIVE_OPEN_KEY, archiveDetails.open ? "1" : "0");
     }
   } catch (err) {
-    // optional: Fehlermeldung/Logging
-    // console.warn('Speichern fehlgeschlagen', err);
+    // hier ignoriere ich fehler bewusst, z. b. quota exceeded
   }
 }
 
-// NEU: laden (bestehende DOM-Listen zuerst leeren, dann aus Daten neu aufbauen)
+// lädt beide listen separat wieder ein
 function load() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    // archiv aufgeklappt-status laden
     const openRaw = localStorage.getItem(STORAGE_ARCHIVE_OPEN_KEY);
-
     if (archiveDetails && openRaw !== null) {
-      archiveDetails.open = openRaw === "1";                   // gemerkten Zustand übernehmen
+      archiveDetails.open = openRaw === "1";
     }
 
-    if (!raw) return;                                          // nichts gespeichert → nichts tun
-    const data = JSON.parse(raw);
-    const items = Array.isArray(data?.items) ? data.items : [];
+    // daten laden
+    const rawActive  = localStorage.getItem(STORAGE_ACTIVE_KEY);
+    const rawArchive = localStorage.getItem(STORAGE_ARCHIVE_KEY);
+    const activeItems  = rawActive  ? JSON.parse(rawActive)  : [];
+    const archiveItems = rawArchive ? JSON.parse(rawArchive) : [];
 
-    // vorhandene Einträge im DOM leeren
+    // bestehende DOM-listen leeren
     todoList.innerHTML = "";
     archiveList.innerHTML = "";
 
-    // Items wiederherstellen
-    items.forEach(item => {
+    // aktive todos wieder einfügen
+    activeItems.forEach(item => {
       const li = createTodoItem(item.text);
       const chk = li.querySelector('input[type="checkbox"]');
-
-      // Status herstellen
-      if (item.done) {
-        li.classList.add("done");
-      }
-      if (chk) {
-        // Checkbox zeigt den aktuellen done-Status an
-        chk.checked = !!item.done;
-      }
-
-      // In richtige Liste einfügen + Button-Text anpassen
-      if (item.list === "archive") {
-        archiveList.appendChild(li);
-        li.querySelector('.btn-archive').textContent = "Aktivieren";
-      } else {
-        todoList.appendChild(li);
-        li.querySelector('.btn-archive').textContent = "Archiv";
-      }
+      if (item.done) li.classList.add("done");
+      if (chk) chk.checked = !!item.done;
+      todoList.appendChild(li);
     });
+
+    // archivierte todos wieder einfügen
+    archiveItems.forEach(item => {
+      const li = createTodoItem(item.text);
+      const chk = li.querySelector('input[type="checkbox"]');
+      if (item.done) li.classList.add("done");
+      if (chk) chk.checked = !!item.done;
+      archiveList.appendChild(li);
+      li.querySelector('.btn-archive').textContent = "Aktivieren";
+    });
+
+    updateCounts();
   } catch (err) {
-    // Falls JSON korrupt ist, einfach leer starten
-    // console.warn('Laden fehlgeschlagen, starte leer', err);
+    // wenn etwas kaputt ist → einfach mit leerem stand starten
   }
 }
 
-// Initial laden → Zähler aktualisieren
+// beim laden der seite gleich laden und zählen
 load();
 updateCounts();
