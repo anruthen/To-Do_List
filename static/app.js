@@ -1,41 +1,108 @@
-// --- minimale Frontend-Logik für die Demo (nur aktive Liste) ---
-const inputFeld   = document.getElementById("todoInput");
-const addButton   = document.getElementById("addButton");
-const todoList    = document.getElementById("todoList");
-const countActive = document.getElementById("countActive");
+// elemente holen
+const inputFeld    = document.getElementById("todoInput");
+const addButton    = document.getElementById("addButton");
+const todoList     = document.getElementById("todoList");
+const archiveList  = document.getElementById("archiveList");
+const countActive  = document.getElementById("countActive");
+const countArchive = document.getElementById("countArchive");
 
-// kleine Hilfsfunktion, damit ich Fehler sehe
+// mein kleiner fetch-wrapper (ich will fehler zentral abfangen)
 async function api(url, options) {
   const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...options });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  // bei 204 gäbe es kein json – hier liefern meine endpunkte aber immer json
   return res.json();
 }
 
-// liste neu laden und in mein DOM schreiben
-async function loadActive() {
-  const data = await api("/api/active");
+// eine aktiv-<li>-zeile bauen (mit checkbox + "Archiv"-button)
+function renderActiveItem(it) {
+  const li = document.createElement("li");
+
+  const chk = document.createElement("input");
+  chk.type = "checkbox";
+  chk.checked = !!it.done;
+  chk.addEventListener("change", async () => {
+    await api(`/api/active/${it.id}`, { method: "PATCH" });
+    await loadAll(); // nach änderung neu laden
+  });
+
+  const span = document.createElement("span");
+  span.className = "text";
+  span.textContent = it.text;
+  if (it.done) span.style.textDecoration = "line-through";
+
+  const btnArchive = document.createElement("button");
+  btnArchive.type = "button";
+  btnArchive.textContent = "Archiv";
+  btnArchive.addEventListener("click", async () => {
+    await api(`/api/active/${it.id}/archive`, { method: "POST" });
+    await loadAll();
+  });
+
+  const btnDelete = document.createElement("button");
+  btnDelete.type = "button";
+  btnDelete.textContent = "Löschen";
+  btnDelete.addEventListener("click", async () => {
+  await api(`/api/active/${it.id}`, { method: "DELETE" });
+  await loadAll();
+  });
+
+  li.append(chk, span, btnArchive, btnDelete);
+  return li;
+
+}
+
+// eine archiv-<li>-zeile bauen (checkbox bleibt passiv + "Aktivieren"-button)
+function renderArchiveItem(it) {
+  const li = document.createElement("li");
+
+  const chk = document.createElement("input");
+  chk.type = "checkbox";
+  chk.checked = !!it.done;
+  chk.disabled = true; // im archiv will ich nix toggeln
+
+  const span = document.createElement("span");
+  span.className = "text";
+  span.textContent = it.text;
+  if (it.done) span.style.textDecoration = "line-through";
+
+  const btnActivate = document.createElement("button");
+  btnActivate.type = "button";
+  btnActivate.textContent = "Aktivieren";
+  btnActivate.addEventListener("click", async () => {
+    await api(`/api/archive/${it.id}/activate`, { method: "POST" });
+    await loadAll();
+  });
+
+  const btnDelete = document.createElement("button");
+btnDelete.type = "button";
+btnDelete.textContent = "Löschen";
+btnDelete.addEventListener("click", async () => {
+  await api(`/api/archive/${it.id}`, { method: "DELETE" });
+  await loadAll();
+});
+
+li.append(chk, span, btnActivate, btnDelete);
+return li;
+}
+
+// beide listen vom server laden und ins DOM schreiben
+async function loadAll() {
+  // aktiv
+  const dataActive = await api("/api/active");
   todoList.innerHTML = "";
-  for (const it of data.items) {
-    const li = document.createElement("li");
-
-    const chk = document.createElement("input");
-    chk.type = "checkbox";
-    chk.checked = !!it.done;
-    chk.addEventListener("change", async () => {
-      // ich togg­le den status serverseitig und lade danach die liste neu
-      await api(`/api/active/${it.id}/toggle_done`, { method: "POST" });
-      await loadActive();
-    });
-
-    const span = document.createElement("span");
-    span.className = "text";
-    span.textContent = it.text;
-    if (it.done) span.style.textDecoration = "line-through";
-
-    li.append(chk, span);
-    todoList.appendChild(li);
+  for (const it of dataActive.items) {
+    todoList.appendChild(renderActiveItem(it));
   }
   countActive.textContent = todoList.children.length;
+
+  // archiv
+  const dataArchive = await api("/api/archive");
+  archiveList.innerHTML = "";
+  for (const it of dataArchive.items) {
+    archiveList.appendChild(renderArchiveItem(it));
+  }
+  countArchive.textContent = archiveList.children.length;
 }
 
 // neue aufgabe anlegen
@@ -45,12 +112,12 @@ async function addTodo() {
   await api("/api/active", { method: "POST", body: JSON.stringify({ text }) });
   inputFeld.value = "";
   inputFeld.focus();
-  await loadActive();
+  await loadAll();
 }
 
 // events
 addButton?.addEventListener("click", addTodo);
 inputFeld?.addEventListener("keydown", (e) => { if (e.key === "Enter") addTodo(); });
 
-// beim seitenstart sofort laden
-loadActive().catch(err => console.error("loadActive fail:", err));
+// initial laden
+loadAll().catch(err => console.error("loadAll fail:", err));
