@@ -3,7 +3,7 @@ erste Notizen
 ## Installation
 
 Repository klonen:
-   git clone <dein-repo-link>
+   git clone <repo-link>
    cd To-Do_List
 1. Virtuelle Umgebung erstellen:
    python -m venv .venv
