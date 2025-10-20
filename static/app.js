@@ -17,6 +17,9 @@ async function api(url, options) {
 // eine aktiv-<li>-zeile bauen (mit checkbox + "Archiv"-button)
 function renderActiveItem(it) {
   const li = document.createElement("li");
+  
+  // .done-Klasse je nach Status setzen
+  li.classList.toggle("done", !!it.done);
 
   const chk = document.createElement("input");
   chk.type = "checkbox";
@@ -56,10 +59,13 @@ function renderActiveItem(it) {
 function renderArchiveItem(it) {
   const li = document.createElement("li");
 
+  // .done-Klasse je nach Status setzen
+  li.classList.toggle("done", !!it.done);
+
   const chk = document.createElement("input");
   chk.type = "checkbox";
   chk.checked = !!it.done;
-  chk.disabled = true; // im archiv will ich nix toggeln
+  chk.disabled = true; // im archiv will ich nicht toggeln
 
   const span = document.createElement("span");
   span.className = "text";
