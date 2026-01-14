@@ -10,8 +10,9 @@
 </head>
 <body>
   <h1>ToDo Liste</h1>
-  <br>
-  <p class="muted">Etappe: Löschen Funktion und CSS Styling</p>
+  <p class="muted" style="margin-top:8px">
+    <span>Eingeloggt als {{ session.get('username') }} · <a href="{{ url_for('logout') }}">Logout</a></span>
+  </p>
   <br>
 
   <div class="row">

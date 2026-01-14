@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Registrieren</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <h1>ToDo Liste – Registrieren</h1>
+  <section class="stack" style="max-width:480px">
+    {% if error %}
+      <p style="color:#e60000; font-weight:600; margin-bottom:10px">{{ error }}</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('register') }}">
+      <div class="row">
+        <input type="text" name="username" placeholder="Benutzername" autocomplete="username" required>
+      </div>
+      <div class="row">
+        <input type="password" name="password" placeholder="Passwort" autocomplete="new-password" required>
+      </div>
+      <button id="addButton" type="submit">Konto erstellen</button>
+    </form>
+    <p style="margin-top:16px">
+      Bereits registriert? <a href="{{ url_for('login') }}">Login</a>
+    </p>
+  </section>
+</body>
+</html>
